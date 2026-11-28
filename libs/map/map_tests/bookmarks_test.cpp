@@ -4178,6 +4178,39 @@ UNIT_TEST(BookmarkContactSymbolStaysWithImportedBookmark)
   TEST(find(14) == bookmark, ());
 }
 
+UNIT_TEST(BookmarkPrototypeContactUsesPersonPresentationWithoutEditing)
+{
+  kml::BookmarkData data;
+  data.m_point = mercator::FromLatLon(49, -123);
+  data.m_color.m_predefinedColor = kml::PredefinedColor::Blue;
+  data.m_minZoom = 14;
+  data.m_properties["CustomImage"] = "14,contact-s;15,contact-m";
+  Bookmark customBookmark{kml::BookmarkData(data)};
+  TEST_EQUAL(customBookmark.GetIcon(), kml::BookmarkIcon::None, ());
+  TEST_EQUAL(customBookmark.GetAnchor(), dp::Bottom, ());
+
+  data.m_properties["om:import:source"] = "android-contacts";
+  data.m_properties["CustomImageLayout"] = "point";
+  Bookmark contact{std::move(data)};
+  TEST_EQUAL(contact.GetIcon(), kml::BookmarkIcon::Person, ());
+  TEST_EQUAL(contact.GetData().m_icon, kml::BookmarkIcon::None, ());
+  TEST_EQUAL(contact.GetAnchor(), dp::Center, ());
+  TEST_EQUAL(contact.GetMinZoom(), 14, ());
+  TEST_EQUAL(contact.GetMinTitleZoom(), 15, ());
+  TEST_EQUAL(contact.GetSymbolNames()->at(14), "contact-s", ());
+  auto const title = contact.GetTitleDeclEx(settings::Placement::Bottom, dp::Color::White());
+  TEST_NOT_EQUAL(title->front().m_primaryTextFont.m_color, contact.GetColorForRendering(), ());
+  TEST(!contact.GetTitleDeclEx(settings::Placement::None, dp::Color::White()), ());
+  TEST(contact.MakeDataWithIcon(kml::BookmarkIcon::Person).m_properties.contains("CustomImage"), ());
+
+  auto standardData = contact.MakeDataWithIcon(kml::BookmarkIcon::None);
+  TEST(!standardData.m_properties.contains("CustomImage"), ());
+  TEST(!standardData.m_properties.contains("CustomImageLayout"), ());
+  TEST_EQUAL(standardData.m_minZoom, 1, ());
+  Bookmark standard{std::move(standardData)};
+  TEST_EQUAL(standard.GetAnchor(), dp::Bottom, ());
+}
+
 UNIT_TEST(BookmarkPersonIconWorksOutsideImportedContacts)
 {
   BookmarkManager manager(BM_CALLBACKS);

@@ -150,6 +150,15 @@ df::DepthLayer Bookmark::GetDepthLayerEx(settings::Placement p) const
 
 kml::BookmarkIcon Bookmark::GetIcon() const
 {
+  if (m_data.m_icon == kml::BookmarkIcon::None)
+  {
+    auto const image = m_data.m_properties.find(kCustomImageProperty);
+    auto const source = m_data.m_properties.find("om:import:source");
+    // OM Test saved this symbol before imported contacts used BookmarkIcon::Person.
+    if (image != m_data.m_properties.end() && image->second == "14,contact-s;15,contact-m" &&
+        source != m_data.m_properties.end() && source->second == "android-contacts")
+      return kml::BookmarkIcon::Person;
+  }
   return m_data.m_icon;
 }
 
@@ -162,17 +171,23 @@ kml::BookmarkData Bookmark::MakeDataWithIcon(kml::BookmarkIcon icon) const
 
   data.m_icon = icon;
   data.m_properties.erase(kCustomImageProperty);
+  if (previousIcon != m_data.m_icon)
+  {
+    data.m_properties.erase("CustomImageLayout");
+    if (data.m_minZoom == 14)
+      data.m_minZoom = 1;
+  }
   return data;
 }
 
 int Bookmark::GetMinZoom() const
 {
-  return m_data.m_icon == kml::BookmarkIcon::Person ? std::max(14, m_data.m_minZoom) : m_data.m_minZoom;
+  return HasPointLayout() ? std::max(14, m_data.m_minZoom) : m_data.m_minZoom;
 }
 
 bool Bookmark::HasPointLayout() const
 {
-  return m_data.m_icon == kml::BookmarkIcon::Person;
+  return GetIcon() == kml::BookmarkIcon::Person;
 }
 
 int Bookmark::GetMinTitleZoom() const
@@ -188,12 +203,15 @@ dp::Anchor Bookmark::GetAnchor() const
 
 drape_ptr<df::UserPointMark::SymbolNameZoomInfo> Bookmark::GetSymbolNames() const
 {
-  auto symbolNames = GetCustomSymbolNames();
-  if (symbolNames != nullptr)
-    return symbolNames;
+  auto const icon = GetIcon();
+  if (icon == m_data.m_icon)
+  {
+    if (auto customSymbols = GetCustomSymbolNames())
+      return customSymbols;
+  }
 
-  symbolNames = make_unique_dp<SymbolNameZoomInfo>();
-  if (m_data.m_icon == kml::BookmarkIcon::Person)
+  auto symbolNames = make_unique_dp<SymbolNameZoomInfo>();
+  if (icon == kml::BookmarkIcon::Person)
   {
     symbolNames->emplace(GetMinZoom(), "contact-s");
     symbolNames->insert_or_assign(std::max(15, GetMinZoom()), "contact-m");
