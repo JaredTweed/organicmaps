@@ -624,7 +624,9 @@ void Processor::Search(SearchParams params)
     m_geocoder.Finish(cancellationStatus == Cancellable::Status::CancelCalled);
     break;
   }
-  case Mode::Bookmarks: SearchBookmarks(params.m_bookmarksGroupId, params.m_maxNumResults); break;
+  case Mode::Bookmarks:
+    SearchBookmarks(params.m_bookmarksGroupId, params.m_maxNumResults, params.m_bookmarksRequireAllTokens);
+    break;
   case Mode::Count: ASSERT(false, ("Invalid mode")); break;
   }
 
@@ -819,11 +821,12 @@ void Processor::SearchPostcode()
   }
 }
 
-void Processor::SearchBookmarks(bookmarks::GroupId const & groupId, size_t maxResults)
+void Processor::SearchBookmarks(bookmarks::GroupId const & groupId, size_t maxResults, bool requireAllTokens)
 {
   bookmarks::Processor::Params params;
   InitParams(params);
   params.m_groupId = groupId;
+  params.m_requireAllTokens = requireAllTokens;
   params.m_maxNumResults = maxResults;
 
   try

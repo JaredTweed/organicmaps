@@ -1826,7 +1826,12 @@ void BookmarkManager::PrepareForSearch(kml::MarkGroupId groupId)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
   CHECK(m_callbacks.m_getSearchAPI != nullptr, ());
-  m_callbacks.m_getSearchAPI().EnableIndexingOfBookmarkGroup(groupId, true /* enable */);
+  auto & search = m_callbacks.m_getSearchAPI();
+  if (groupId == kml::kInvalidMarkGroupId)
+    for (auto const & [id, category] : m_categories)
+      search.EnableIndexingOfBookmarkGroup(id, true);
+  else
+    search.EnableIndexingOfBookmarkGroup(groupId, true);
 }
 
 void BookmarkManager::UpdateTrackMarksMinZoom()

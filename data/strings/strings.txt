@@ -47207,3 +47207,14 @@ uk = У цьому напрямку треку більше немає. Вибе
 vi = Không còn hành trình theo hướng này. Hãy chọn điểm khác.
 zh-Hans = 此方向上已没有剩余轨迹。请选择其他点。
 zh-Hant = 此方向上已無剩餘軌跡。請選擇其他點。
+[bookmark_search_show_all]
+tags = android-app
+en = Show all bookmarks (%1$d)
+
+[bookmark_search_show_less]
+tags = android-app
+en = Show fewer bookmarks
+
+[bookmark_search_limit_reached]
+tags = android-app
+en = Showing up to %1$d bookmarks. Refine your search for more.
