@@ -47261,6 +47261,18 @@ en = Could not finish importing contacts. Please try again.
 tags = android-app
 en = The previous contact import was interrupted. Retry the import? Existing bookmarks will be kept and duplicates avoided.
 
+[bookmark_search_show_all]
+tags = android-app
+en = Show all bookmarks (%1$d)
+
+[bookmark_search_show_less]
+tags = android-app
+en = Show fewer bookmarks
+
+[bookmark_search_limit_reached]
+tags = android-app
+en = Showing up to %1$d bookmarks. Refine your search for more.
+
 [bookmark_icon]
 tags = apple-maps
 en = Bookmark icon

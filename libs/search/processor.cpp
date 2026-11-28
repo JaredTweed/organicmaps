@@ -631,7 +631,9 @@ void Processor::Search(SearchParams params)
                       (params.m_requireCompleteResults && incomplete));
     break;
   }
-  case Mode::Bookmarks: SearchBookmarks(params.m_bookmarksGroupId); break;
+  case Mode::Bookmarks:
+    SearchBookmarks(params.m_bookmarksGroupId, params.m_maxNumResults, params.m_bookmarksRequireAllTokens);
+    break;
   case Mode::Count: ASSERT(false, ("Invalid mode")); break;
   }
 
@@ -826,11 +828,13 @@ void Processor::SearchPostcode()
   }
 }
 
-void Processor::SearchBookmarks(bookmarks::GroupId const & groupId)
+void Processor::SearchBookmarks(bookmarks::GroupId const & groupId, size_t maxResults, bool requireAllTokens)
 {
   bookmarks::Processor::Params params;
   InitParams(params);
   params.m_groupId = groupId;
+  params.m_requireAllTokens = requireAllTokens;
+  params.m_maxNumResults = maxResults;
 
   try
   {

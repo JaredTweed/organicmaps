@@ -34,6 +34,7 @@ search::Results g_results;
 
 // Timestamp of last search query. Results with older stamps are ignored.
 jlong g_queryTimestamp;
+jlong g_bookmarksQueryTimestamp;
 // Implements 'SearchListener' java interface.
 jobject g_javaListener;
 jmethodID g_updateResultsId;
@@ -199,7 +200,7 @@ void OnBookmarksSearchResults(search::BookmarksSearchParams::Results results,
                               search::BookmarksSearchParams::Status status, long long timestamp)
 {
   // Ignore results from obsolete searches.
-  if (g_queryTimestamp > timestamp)
+  if (g_bookmarksQueryTimestamp > timestamp)
     return;
 
   JNIEnv * env = jni::GetEnv();
@@ -329,15 +330,19 @@ JNIEXPORT void Java_app_organicmaps_sdk_search_SearchEngine_nativeRunSearchMaps(
 
 JNIEXPORT jboolean Java_app_organicmaps_sdk_search_SearchEngine_nativeRunSearchInBookmarks(JNIEnv * env, jclass clazz,
                                                                                            jbyteArray query,
-                                                                                           jlong catId, jlong timestamp)
+                                                                                           jlong catId, jlong timestamp,
+                                                                                           jboolean requireAllTokens)
 {
+  if (static_cast<kml::MarkGroupId>(catId) == kml::kInvalidMarkGroupId)
+    g_framework->NativeFramework()->GetBookmarkManager().PrepareForSearch(kml::kInvalidMarkGroupId);
   search::BookmarksSearchParams params{
       jni::ToNativeString(env, query), static_cast<kml::MarkGroupId>(catId),
-      std::bind(&OnBookmarksSearchResults, std::placeholders::_1, std::placeholders::_2, timestamp)};
+      std::bind(&OnBookmarksSearchResults, std::placeholders::_1, std::placeholders::_2, timestamp),
+      requireAllTokens == JNI_TRUE};
 
   bool const searchStarted = g_framework->NativeFramework()->GetSearchAPI().SearchInBookmarks(std::move(params));
   if (searchStarted)
-    g_queryTimestamp = timestamp;
+    g_bookmarksQueryTimestamp = timestamp;
   return searchStarted;
 }
 
