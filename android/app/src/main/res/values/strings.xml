@@ -972,4 +972,16 @@
     <string name="navigate_track_finish">Track Finish</string>
     <!-- Error when the selected connected track section has no geometry left in the requested direction. -->
     <string name="track_no_remaining_geometry">No track remains in this direction. Select another point.</string>
+    <!-- Settings entry for new places that need duplicate review before upload -->
+    <string name="editor_review_map_edits">Review map edits</string>
+    <!-- Title when a new place may already exist in OpenStreetMap -->
+    <string name="editor_possible_duplicate">Possible duplicate place</string>
+    <!-- %1$@ is the name of the existing OpenStreetMap place and %2$@ is its category and distance -->
+    <string name="editor_duplicate_message">%1$s\n%2$s\n\nA similar place already exists in OpenStreetMap. Your draft is saved on this device.</string>
+    <!-- %1$@ is the category of the place and %2$@ is its distance in metres -->
+    <string name="editor_duplicate_candidate_details">%1$s · %2$s m away</string>
+    <string name="editor_duplicate_view_on_osm">View on OpenStreetMap</string>
+    <string name="editor_duplicate_create_separate">Create separate place</string>
+    <string name="editor_duplicate_discard">Discard draft</string>
+    <string name="editor_duplicate_save_error">Could not update this draft. Reopen the list to try again.</string>
 </resources>

@@ -1265,3 +1265,19 @@
 
 /* Error when the selected connected track section has no geometry left in the requested direction. */
 "track_no_remaining_geometry" = "या दिशेने कोणताही ट्रॅक उरलेला नाही. दुसरा बिंदू निवडा.";
+
+/* Settings entry for new places that need duplicate review before upload */
+"editor_review_map_edits" = "Review map edits";
+
+/* Title when a new place may already exist in OpenStreetMap */
+"editor_possible_duplicate" = "Possible duplicate place";
+
+/* %1$@ is the name of the existing OpenStreetMap place and %2$@ is its category and distance */
+"editor_duplicate_message" = "%1$@\n%2$@\n\nA similar place already exists in OpenStreetMap. Your draft is saved on this device.";
+
+/* %1$@ is the category of the place and %2$@ is its distance in metres */
+"editor_duplicate_candidate_details" = "%1$@ · %2$@ m away";
+"editor_duplicate_view_on_osm" = "View on OpenStreetMap";
+"editor_duplicate_create_separate" = "Create separate place";
+"editor_duplicate_discard" = "Discard draft";
+"editor_duplicate_save_error" = "Could not update this draft. Reopen the list to try again.";
