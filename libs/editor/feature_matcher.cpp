@@ -4,10 +4,13 @@
 #include "geometry/mercator.hpp"
 
 #include "base/logging.hpp"
+#include "base/math.hpp"
 #include "base/stl_helpers.hpp"
 #include "base/stl_iterator.hpp"
+#include "base/string_utils.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <string>
 #include <utility>
@@ -204,6 +207,74 @@ double ScoreGeometry(pugi::xml_document const & osmResponse, pugi::xml_node cons
 
 namespace matcher
 {
+std::optional<DuplicateCandidate> FindDuplicate(pugi::xml_document const & osmResponse, XMLFeature const & proposed,
+                                                std::string_view primaryKey, double radiusMeters)
+{
+  auto const normalize = [](std::string name)
+  {
+    strings::Trim(name);
+    return strings::Normalize(strings::MakeLowerCase(strings::MakeUniString(name)));
+  };
+
+  auto const name = normalize(proposed.GetName());
+  auto const primaryValue = proposed.GetTagValue(primaryKey);
+  if (name.empty() || primaryValue.empty())
+    return std::nullopt;
+
+  auto const center = proposed.GetMercatorCenter();
+  auto const latLon = proposed.GetCenter();
+  auto const metersPerMercatorDegree = std::cos(math::DegToRad(latLon.m_lat)) / mercator::Bounds::kDegreesInMeter;
+  std::optional<DuplicateCandidate> best;
+  double bestDistance = radiusMeters;
+
+  for (auto const & item : osmResponse.select_nodes("osm/node | osm/way"))
+  {
+    auto const node = item.node();
+    // Compare tags before constructing an XMLFeature or reading any geometry.
+    auto const findTag = [&node](std::string_view key) -> std::string
+    {
+      for (auto const tag : node.children("tag"))
+        if (key == tag.attribute("k").value())
+          return tag.attribute("v").value();
+      return {};
+    };
+    if (findTag(primaryKey) != primaryValue)
+      continue;
+    auto const candidateName = findTag("name");
+    if (normalize(candidateName) != name)
+      continue;
+
+    auto const id = node.attribute("id").as_ullong();
+    if (id == 0)
+      continue;
+
+    double distance;
+    if (std::string_view(node.name()) == "node")
+    {
+      distance = mercator::DistanceOnEarth(center, XMLFeature(node).GetMercatorCenter());
+    }
+    else
+    {
+      auto const refs = node.select_nodes("nd/@ref");
+      if (refs.size() < 4 ||
+          std::string_view(refs[0].attribute().value()) != refs[refs.size() - 1].attribute().value() ||
+          findTag("area") == "no")
+      {
+        continue;
+      }
+      auto const polygon = GetWaysGeometry(osmResponse, node);
+      distance = bg::distance(PointXY(center.x, center.y), polygon) * metersPerMercatorDegree;
+    }
+
+    auto const path = std::string("/") + node.name() + "/" + std::to_string(id);
+    if (distance > bestDistance || (best && distance == bestDistance && path >= best->m_osmPath))
+      continue;
+    bestDistance = distance;
+    best = DuplicateCandidate{path, candidateName, static_cast<unsigned>(std::lround(distance))};
+  }
+  return best;
+}
+
 pugi::xml_node GetBestOsmNode(pugi::xml_document const & osmResponse, ms::LatLon const & latLon)
 {
   double bestScore = geometry::kPenaltyScore;

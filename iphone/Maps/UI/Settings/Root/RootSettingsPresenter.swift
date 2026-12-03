@@ -31,6 +31,58 @@ final class RootSettingsPresenter {
     viewController?.display(alert)
   }
 
+  func presentDuplicateReviews() {
+    let reviews = MWMEditorHelper.duplicateReviews()
+    guard !reviews.isEmpty else {
+      interactor?.reloadSettings()
+      return
+    }
+    if reviews.count == 1 {
+      presentDuplicateReview(reviews[0])
+      return
+    }
+
+    let alert = UIAlertController(title: L("editor_review_map_edits"), message: nil, preferredStyle: .alert)
+    for review in reviews {
+      let title = "\(review.name) · \(duplicateReviewDetails(review))"
+      alert.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
+        self?.presentDuplicateReview(review)
+      })
+    }
+    alert.addAction(UIAlertAction(title: L("cancel"), style: .cancel))
+    viewController?.display(alert)
+  }
+
+  private func duplicateReviewDetails(_ review: MWMDuplicateReview) -> String {
+    String(format: L("editor_duplicate_candidate_details"),
+           review.category, review.distanceMeters.formatted())
+  }
+
+  private func presentDuplicateReview(_ review: MWMDuplicateReview) {
+    let message = String(format: L("editor_duplicate_message"), review.name, duplicateReviewDetails(review))
+    let alert = UIAlertController(title: L("editor_possible_duplicate"), message: message, preferredStyle: .alert)
+    alert.addAction(UIAlertAction(title: L("editor_duplicate_view_on_osm"), style: .default) { _ in
+      UIApplication.shared.open(review.osmURL)
+    })
+    alert.addAction(UIAlertAction(title: L("editor_duplicate_create_separate"), style: .default) { [weak self] _ in
+      self?.resolveDuplicateReview(review, createSeparate: true)
+    })
+    alert.addAction(UIAlertAction(title: L("editor_duplicate_discard"), style: .destructive) { [weak self] _ in
+      self?.resolveDuplicateReview(review, createSeparate: false)
+    })
+    alert.addAction(UIAlertAction(title: L("cancel"), style: .cancel))
+    viewController?.display(alert)
+  }
+
+  private func resolveDuplicateReview(_ review: MWMDuplicateReview, createSeparate: Bool) {
+    if !MWMEditorHelper.resolveDuplicateReview(review, createSeparate: createSeparate) {
+      let alert = UIAlertController(title: nil, message: L("editor_duplicate_save_error"), preferredStyle: .alert)
+      alert.addAction(UIAlertAction(title: L("ok"), style: .cancel))
+      viewController?.display(alert)
+    }
+    interactor?.reloadSettings()
+  }
+
   func present3dBuildingsDisabledAlert() {
     let alert = UIAlertController(title: L("pref_map_3d_buildings_title"),
                                   message: L("pref_map_3d_buildings_disabled_summary"),
@@ -93,7 +145,7 @@ final class RootSettingsPresenter {
   private func buildSections(from state: RootSettingsState) -> [RootSettingsSectionViewModel] {
     [
       SettingsSectionViewModel(section: .profile,
-                               items: [profileItem(state)]),
+                               items: profileItems(state)),
       SettingsSectionViewModel(section: .general,
                                items: generalItems(state)),
       SettingsSectionViewModel(section: .map,
@@ -107,10 +159,13 @@ final class RootSettingsPresenter {
     ]
   }
 
-  private func profileItem(_ state: RootSettingsState) -> RootSettingsItemViewModel {
-    SettingsItemViewModel(setting: .profile,
-                          detail: state.osmUserName,
-                          kind: .link)
+  private func profileItems(_ state: RootSettingsState) -> [RootSettingsItemViewModel] {
+    var items = [SettingsItemViewModel(setting: .profile, detail: state.osmUserName, kind: .link)]
+    let reviewCount = MWMEditorHelper.duplicateReviews().count
+    if reviewCount > 0 {
+      items.append(SettingsItemViewModel(setting: .reviewMapEdits, detail: reviewCount.formatted(), kind: .link))
+    }
+    return items
   }
 
   private func generalItems(_ state: RootSettingsState) -> [RootSettingsItemViewModel] {

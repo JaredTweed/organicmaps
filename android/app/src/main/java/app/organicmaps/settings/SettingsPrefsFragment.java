@@ -14,6 +14,7 @@ import androidx.preference.PreferenceCategory;
 import androidx.preference.TwoStatePreference;
 import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
+import app.organicmaps.background.OsmUploadWork;
 import app.organicmaps.downloader.OnmapDownloader;
 import app.organicmaps.editor.LanguagesFragment;
 import app.organicmaps.editor.ProfileActivity;
@@ -21,6 +22,7 @@ import app.organicmaps.help.HelpActivity;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.Router;
 import app.organicmaps.sdk.downloader.MapManager;
+import app.organicmaps.sdk.editor.Editor;
 import app.organicmaps.sdk.editor.OsmOAuth;
 import app.organicmaps.sdk.editor.data.Language;
 import app.organicmaps.sdk.location.LocationHelper;
@@ -36,6 +38,7 @@ import app.organicmaps.sdk.util.log.LogsManager;
 import app.organicmaps.util.ThemeSwitcher;
 import app.organicmaps.util.Utils;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -75,6 +78,10 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     initScreenSleepEnabledPrefsCallbacks();
     initShowOnLockScreenPrefsCallbacks();
     initNightNavigationPrefsCallbacks();
+    getPreference("osm_duplicate_reviews").setOnPreferenceClickListener(preference -> {
+      showDuplicateReviews();
+      return true;
+    });
   }
 
   private void updateVoiceInstructionsPrefsSummary()
@@ -117,9 +124,77 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     super.onResume();
 
     updateProfileSettingsPrefsSummary();
+    updateDuplicateReviewsPreference();
     updateVoiceInstructionsPrefsSummary();
     updateRoutingSettingsPrefsSummary();
     updateMapLanguageCodeSummary();
+  }
+
+  private void updateDuplicateReviewsPreference()
+  {
+    final int count = Editor.nativeGetDuplicateReviews().length;
+    final Preference preference = getPreference("osm_duplicate_reviews");
+    preference.setVisible(count > 0);
+    preference.setSummary(count > 0 ? NumberFormat.getIntegerInstance().format(count) : null);
+  }
+
+  private void showDuplicateReviews()
+  {
+    final Editor.DuplicateReview[] reviews = Editor.nativeGetDuplicateReviews();
+    if (reviews.length == 0)
+    {
+      updateDuplicateReviewsPreference();
+      return;
+    }
+    if (reviews.length == 1)
+    {
+      showDuplicateReview(reviews[0]);
+      return;
+    }
+
+    final String[] labels = new String[reviews.length];
+    for (int i = 0; i < reviews.length; ++i)
+      labels[i] = reviews[i].name() + "\n" + duplicateReviewDetails(reviews[i]);
+    new MaterialAlertDialogBuilder(requireContext(), R.style.MwmTheme_AlertDialog)
+        .setTitle(R.string.editor_review_map_edits)
+        .setItems(labels, (dialog, index) -> showDuplicateReview(reviews[index]))
+        .setNegativeButton(R.string.close, null)
+        .show();
+  }
+
+  private String duplicateReviewDetails(Editor.DuplicateReview review)
+  {
+    return getString(R.string.editor_duplicate_candidate_details, review.category(),
+                     NumberFormat.getIntegerInstance().format(review.distanceMeters()));
+  }
+
+  private void showDuplicateReview(Editor.DuplicateReview review)
+  {
+    new MaterialAlertDialogBuilder(requireContext(), R.style.MwmTheme_AlertDialog)
+        .setTitle(R.string.editor_possible_duplicate)
+        .setMessage(getString(R.string.editor_duplicate_message, review.name(), duplicateReviewDetails(review)))
+        .setPositiveButton(R.string.editor_duplicate_view_on_osm,
+                           (dialog, which) -> Utils.openUrl(requireActivity(), review.url()))
+        .setNegativeButton(R.string.editor_duplicate_create_separate,
+                           (dialog, which) -> resolveDuplicateReview(review, true))
+        .setNeutralButton(R.string.editor_duplicate_discard, (dialog, which) -> resolveDuplicateReview(review, false))
+        .show();
+  }
+
+  private void resolveDuplicateReview(Editor.DuplicateReview review, boolean createSeparate)
+  {
+    if (!Editor.resolveDuplicateReview(review, createSeparate))
+    {
+      new MaterialAlertDialogBuilder(requireContext(), R.style.MwmTheme_AlertDialog)
+          .setMessage(R.string.editor_duplicate_save_error)
+          .setPositiveButton(R.string.ok, null)
+          .show();
+    }
+    else if (createSeparate)
+    {
+      OsmUploadWork.startActionUploadOsmChanges(requireContext());
+    }
+    updateDuplicateReviewsPreference();
   }
 
   @Override

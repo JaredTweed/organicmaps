@@ -42,10 +42,15 @@ void EditJournal::AddJournalEntry(JournalEntry entry)
 
 void EditJournal::Clear()
 {
-  for (JournalEntry & entry : m_journal)
-    m_journalHistory.push_back(std::move(entry));
+  MoveToHistory(m_journal.size());
+}
 
-  m_journal.clear();
+void EditJournal::MoveToHistory(size_t count)
+{
+  ASSERT_LESS_OR_EQUAL(count, m_journal.size(), ());
+  auto const end = m_journal.begin() + count;
+  std::move(m_journal.begin(), end, std::back_inserter(m_journalHistory));
+  m_journal.erase(m_journal.begin(), end);
 }
 
 std::vector<JournalEntry> const & EditJournal::GetJournalHistory() const

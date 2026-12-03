@@ -21,6 +21,8 @@ struct TagModData
   std::string key;
   std::string old_value;
   std::string new_value;
+
+  bool operator==(TagModData const &) const = default;
 };
 
 struct ObjCreateData
@@ -28,11 +30,15 @@ struct ObjCreateData
   uint32_t type;
   feature::GeomType geomType;
   m2::PointD mercator;
+
+  bool operator==(ObjCreateData const &) const = default;
 };
 
 struct LegacyObjData
 {
   std::string version;
+
+  bool operator==(LegacyObjData const &) const = default;
 };
 
 struct JournalEntry
@@ -40,6 +46,8 @@ struct JournalEntry
   JournalEntryType journalEntryType = JournalEntryType::TagModification;
   time_t timestamp;
   std::variant<TagModData, ObjCreateData, LegacyObjData> data;
+
+  bool operator==(JournalEntry const &) const = default;
 };
 
 /// Used to determine whether existing OSM object should be updated or new one created
@@ -70,6 +78,7 @@ public:
 
   /// Clear Journal and move content to journalHistory, used after upload to OSM
   void Clear();
+  void MoveToHistory(size_t count);
 
   std::vector<JournalEntry> const & GetJournalHistory() const;
 

@@ -76,6 +76,8 @@ public:
   uint64_t CreateNote(ms::LatLon const & ll, std::string const & message) const;
   void CloseNote(uint64_t const id) const;
 
+  OsmOAuth::Response GetXmlNodeById(uint64_t id) const;
+
   /// @returns OSM xml string with features in the bounding box or empty string on error.
   OsmOAuth::Response GetXmlFeaturesInRect(double minLat, double minLon, double maxLat, double maxLon) const;
   OsmOAuth::Response GetXmlFeaturesAtLatLon(double lat, double lon, double radiusInMeters = 1.0) const;

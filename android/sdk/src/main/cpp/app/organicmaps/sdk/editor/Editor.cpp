@@ -3,6 +3,7 @@
 #include "app/organicmaps/sdk/Framework.hpp"
 #include "app/organicmaps/sdk/core/jni_helper.hpp"
 
+#include "editor/osm_auth.hpp"
 #include "editor/osm_editor.hpp"
 
 #include "indexer/cuisines.hpp"
@@ -286,6 +287,35 @@ JNIEXPORT jstring Java_app_organicmaps_sdk_editor_Editor_nativeGetHouseNumber(JN
 JNIEXPORT void Java_app_organicmaps_sdk_editor_Editor_nativeSetHouseNumber(JNIEnv * env, jclass, jstring houseNumber)
 {
   g_editableMapObject.SetHouseNumber(jni::ToNativeString(env, houseNumber));
+}
+
+JNIEXPORT jobjectArray Java_app_organicmaps_sdk_editor_Editor_nativeGetDuplicateReviews(JNIEnv * env, jclass)
+{
+  static jclass const clazz = jni::GetGlobalClassRef(env, "app/organicmaps/sdk/editor/Editor$DuplicateReview");
+  static jmethodID const ctor = jni::GetConstructorID(
+      env, clazz, "(Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)V");
+
+  return jni::ToJavaArray(env, clazz, osm::Editor::Instance().GetDuplicateReviews(),
+                          [](JNIEnv * env, osm::Editor::DuplicateReview const & review)
+  {
+    auto const & candidate = review.m_candidate;
+    jni::TScopedLocalRef mapName(env, jni::ToJavaString(env, review.m_featureId.m_mwmId.GetInfo()->GetCountryName()));
+    jni::TScopedLocalRef path(env, jni::ToJavaString(env, candidate.m_osmPath));
+    jni::TScopedLocalRef url(env,
+                             jni::ToJavaString(env, osm::OsmOAuth::ServerAuth().GetBaseUrl() + candidate.m_osmPath));
+    jni::TScopedLocalRef name(env, jni::ToJavaString(env, candidate.m_name));
+    jni::TScopedLocalRef category(env, jni::ToJavaString(env, review.m_category));
+    return env->NewObject(clazz, ctor, mapName.get(), static_cast<jint>(review.m_featureId.m_index), path.get(),
+                          url.get(), name.get(), category.get(), static_cast<jint>(candidate.m_distanceMeters));
+  });
+}
+
+JNIEXPORT jboolean Java_app_organicmaps_sdk_editor_Editor_nativeResolveDuplicateReview(
+    JNIEnv * env, jclass, jstring mapName, jint featureIndex, jstring osmPath, jboolean createSeparate)
+{
+  return osm::Editor::Instance().ResolveDuplicateReview(jni::ToNativeString(env, mapName),
+                                                        static_cast<uint32_t>(featureIndex),
+                                                        jni::ToNativeString(env, osmPath), createSeparate);
 }
 
 JNIEXPORT jboolean Java_app_organicmaps_sdk_editor_Editor_nativeHasSomethingToUpload(JNIEnv * env, jclass clazz)

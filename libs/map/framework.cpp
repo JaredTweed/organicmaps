@@ -3852,13 +3852,19 @@ osm::Editor::SaveResult Framework::SaveEditedMapObject(osm::EditableMapObject em
 {
   auto & editor = osm::Editor::Instance();
 
-  // Update EditJournal
   osm::EditableMapObject unedited_emo;
-  if (emo.GetEditingLifecycle() == osm::EditingLifecycle::CREATED && emo.GetJournal().GetJournal().size() == 1)
-    unedited_emo = {};
-  else
-    CHECK(GetEditableMapObject(emo.GetID(), unedited_emo), ("Loading unedited EditableMapObject failed."));
+  bool const isNewDraft =
+      osm::Editor::IsCreatedFeature(emo.GetID()) && editor.GetFeatureStatus(emo.GetID()) == FeatureStatus::Untouched &&
+      emo.GetEditingLifecycle() == osm::EditingLifecycle::CREATED && emo.GetJournal().GetJournal().size() == 1;
+  if (!isNewDraft)
+  {
+    if (!GetEditableMapObject(emo.GetID(), unedited_emo))
+      return osm::Editor::SaveResult::SavingError;
 
+    // The upload may have acknowledged earlier changes while the edit form was open.
+    auto journal = unedited_emo.GetJournal();
+    emo.SetJournal(std::move(journal));
+  }
   emo.LogDiffInJournal(unedited_emo);
 
   ms::LatLon issueLatLon;

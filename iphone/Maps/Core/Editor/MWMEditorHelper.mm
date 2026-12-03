@@ -2,9 +2,54 @@
 #import <CoreApi/AppInfo.h>
 #import "MWMAuthorizationCommon.h"
 
+#include "editor/osm_auth.hpp"
 #include "editor/osm_editor.hpp"
 
+@interface MWMDuplicateReview ()
+@property(nonatomic, copy, readwrite) NSString * name;
+@property(nonatomic, copy, readwrite) NSString * category;
+@property(nonatomic, readwrite) NSUInteger distanceMeters;
+@property(nonatomic, strong, readwrite) NSURL * osmURL;
+@property(nonatomic, copy) NSString * mapName;
+@property(nonatomic) uint32_t featureIndex;
+@property(nonatomic, copy) NSString * osmPath;
+@end
+
+@implementation MWMDuplicateReview
+@end
+
 @implementation MWMEditorHelper
+
++ (NSArray<MWMDuplicateReview *> *)duplicateReviews
+{
+  NSMutableArray<MWMDuplicateReview *> * reviews = [NSMutableArray array];
+  auto const baseURL = osm::OsmOAuth::ServerAuth().GetBaseUrl();
+  for (auto const & item : osm::Editor::Instance().GetDuplicateReviews())
+  {
+    MWMDuplicateReview * review = [[MWMDuplicateReview alloc] init];
+    review.mapName = @(item.m_featureId.m_mwmId.GetInfo()->GetCountryName().c_str());
+    review.featureIndex = item.m_featureId.m_index;
+    review.osmPath = @(item.m_candidate.m_osmPath.c_str());
+    review.name = @(item.m_candidate.m_name.c_str());
+    review.category = @(item.m_category.c_str());
+    review.distanceMeters = item.m_candidate.m_distanceMeters;
+    review.osmURL = [NSURL URLWithString:@((baseURL + item.m_candidate.m_osmPath).c_str())];
+    [reviews addObject:review];
+  }
+  return reviews;
+}
+
++ (BOOL)resolveDuplicateReview:(MWMDuplicateReview *)review createSeparate:(BOOL)createSeparate
+{
+  if (!osm::Editor::Instance().ResolveDuplicateReview(review.mapName.UTF8String, review.featureIndex,
+                                                      review.osmPath.UTF8String, createSeparate))
+  {
+    return NO;
+  }
+  if (createSeparate)
+    [self uploadEdits:^(UIBackgroundFetchResult result){}];
+  return YES;
+}
 
 + (void)uploadEdits:(void (^)(UIBackgroundFetchResult))completionHandler
 {

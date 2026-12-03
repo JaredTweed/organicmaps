@@ -47151,3 +47151,39 @@ uk = У цьому напрямку треку більше немає. Вибе
 vi = Không còn hành trình theo hướng này. Hãy chọn điểm khác.
 zh-Hans = 此方向上已没有剩余轨迹。请选择其他点。
 zh-Hant = 此方向上已無剩餘軌跡。請選擇其他點。
+
+[editor_review_map_edits]
+  tags = android-app,apple-maps
+  comment = Settings entry for new places that need duplicate review before upload
+  en = Review map edits
+
+[editor_possible_duplicate]
+  tags = android-app,apple-maps
+  comment = Title when a new place may already exist in OpenStreetMap
+  en = Possible duplicate place
+
+[editor_duplicate_message]
+  tags = android-app,apple-maps
+  comment = %1$@ is the name of the existing OpenStreetMap place and %2$@ is its category and distance
+  en = %1$@\n%2$@\n\nA similar place already exists in OpenStreetMap. Your draft is saved on this device.
+
+[editor_duplicate_candidate_details]
+  tags = android-app,apple-maps
+  comment = %1$@ is the category of the place and %2$@ is its distance in metres
+  en = %1$@ · %2$@ m away
+
+[editor_duplicate_view_on_osm]
+  tags = android-app,apple-maps
+  en = View on OpenStreetMap
+
+[editor_duplicate_create_separate]
+  tags = android-app,apple-maps
+  en = Create separate place
+
+[editor_duplicate_discard]
+  tags = android-app,apple-maps
+  en = Discard draft
+
+[editor_duplicate_save_error]
+  tags = android-app,apple-maps
+  en = Could not update this draft. Reopen the list to try again.

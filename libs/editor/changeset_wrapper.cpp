@@ -209,16 +209,44 @@ editor::XMLFeature ChangesetWrapper::GetMatchingAreaFeatureFromOSM(std::vector<m
   MYTHROW(OsmObjectWasDeletedException, ("OSM does not have any matching way for feature"));
 }
 
-void ChangesetWrapper::Create(editor::XMLFeature node)
+editor::XMLFeature ChangesetWrapper::GetNodeById(uint64_t id)
+{
+  auto const response = m_api.GetXmlNodeById(id);
+  if (response.first == OsmOAuth::HTTP::Gone || response.first == OsmOAuth::HTTP::NotFound)
+    MYTHROW(OsmObjectWasDeletedException, ("OSM node does not exist", id));
+  if (response.first != OsmOAuth::HTTP::OK)
+    MYTHROW(HttpErrorException, ("Could not load OSM node", id, response.first));
+
+  pugi::xml_document doc;
+  if (!doc.load_string(response.second.c_str()) || doc.child("osm").child("node").attribute("id").as_ullong() != id)
+    MYTHROW(OsmXmlParseException, ("Invalid response for OSM node", id));
+  return editor::XMLFeature(doc.child("osm").child("node"));
+}
+
+std::optional<matcher::DuplicateCandidate> ChangesetWrapper::FindDuplicate(editor::XMLFeature const & feature,
+                                                                           std::string_view primaryKey)
+{
+  if (feature.GetName().empty() || feature.GetTagValue(primaryKey).empty())
+    return std::nullopt;
+
+  constexpr double kSearchRadiusMeters = 30.0;
+  pugi::xml_document doc;
+  LoadXmlFromOSM(feature.GetCenter(), doc, kSearchRadiusMeters);
+  if (!doc.child("osm"))
+    MYTHROW(OsmXmlParseException, ("Expected OSM map data when checking a new place"));
+  return matcher::FindDuplicate(doc, feature, primaryKey, kSearchRadiusMeters);
+}
+
+uint64_t ChangesetWrapper::Create(editor::XMLFeature node)
 {
   if (m_changesetId == kInvalidChangesetId)
     m_changesetId = m_api.CreateChangeSet(m_changesetComments);
 
   // Changeset id should be updated for every OSM server commit.
   node.SetAttribute("changeset", strings::to_string(m_changesetId));
-  // TODO(AlexZ): Think about storing/logging returned OSM ids.
-  UNUSED_VALUE(m_api.CreateElement(node));
+  auto const id = m_api.CreateElement(node);
   m_created_types[GetTypeForFeature(node)]++;
+  return id;
 }
 
 void ChangesetWrapper::Modify(editor::XMLFeature node)
@@ -230,11 +258,6 @@ void ChangesetWrapper::Modify(editor::XMLFeature node)
   node.SetAttribute("changeset", strings::to_string(m_changesetId));
   m_api.ModifyElement(node);
   m_modified_types[GetTypeForFeature(node)]++;
-}
-
-void ChangesetWrapper::AddChangesetTag(std::string key, std::string value)
-{
-  m_changesetComments.emplace(std::move(key), std::move(value));
 }
 
 void ChangesetWrapper::Delete(editor::XMLFeature node)

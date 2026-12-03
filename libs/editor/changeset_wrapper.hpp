@@ -1,5 +1,6 @@
 #pragma once
 
+#include "editor/feature_matcher.hpp"
 #include "editor/server_api.hpp"
 #include "editor/xml_feature.hpp"
 
@@ -39,8 +40,12 @@ public:
   editor::XMLFeature GetMatchingNodeFeatureFromOSM(m2::PointD const & center);
   editor::XMLFeature GetMatchingAreaFeatureFromOSM(std::vector<m2::PointD> const & geomerty);
 
-  /// Throws exceptions from above list.
-  void Create(editor::XMLFeature node);
+  editor::XMLFeature GetNodeById(uint64_t id);
+  std::optional<matcher::DuplicateCandidate> FindDuplicate(editor::XMLFeature const & feature,
+                                                           std::string_view primaryKey);
+
+  /// Returns the ID assigned by OpenStreetMap.
+  uint64_t Create(editor::XMLFeature node);
 
   /// Throws exceptions from above list.
   /// Node should have correct OSM "id" attribute set.
@@ -48,9 +53,6 @@ public:
 
   /// Throws exceptions from above list.
   void Delete(editor::XMLFeature node);
-
-  /// Add a tag to the changeset
-  void AddChangesetTag(std::string key, std::string value);
 
   /// Allows to see exception details in OSM changesets for easier debugging.
   void SetErrorDescription(std::string const & error);

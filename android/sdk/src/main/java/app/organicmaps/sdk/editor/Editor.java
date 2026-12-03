@@ -53,7 +53,7 @@ public final class Editor
 
   public interface UploadListener
   {
-    /** Called once on a core network thread if a map edits upload starts, else synchronously on the calling thread. */
+    /** Called on the core network thread after upload results are saved, or synchronously if no upload starts. */
     @Keep
     void onUploadComplete(@UploadResult int result);
   }
@@ -130,6 +130,22 @@ public final class Editor
     return nativeIsMetadataValid(Metadata.MetadataType.FMD_PHONE_NUMBER.toInt(), phone);
   }
   public static native boolean nativeIsNameValid(String name);
+
+  @Keep
+  public record DuplicateReview(String mapName, int featureIndex, String osmPath, String url, String name,
+                                String category, int distanceMeters)
+  {}
+
+  @NonNull
+  public static native DuplicateReview[] nativeGetDuplicateReviews();
+
+  public static boolean resolveDuplicateReview(@NonNull DuplicateReview review, boolean createSeparate)
+  {
+    return nativeResolveDuplicateReview(review.mapName(), review.featureIndex(), review.osmPath(), createSeparate);
+  }
+
+  private static native boolean nativeResolveDuplicateReview(String mapName, int featureIndex, String osmPath,
+                                                             boolean createSeparate);
 
   public static native boolean nativeHasSomethingToUpload();
   private static native void nativeUploadChanges(String oauthToken, String appVersion, String appId,

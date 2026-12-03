@@ -528,3 +528,58 @@ UNIT_TEST(ScoreTriangulatedGeometries)
   TEST_GREATER(score, 0.6, ());
 }
 }  // namespace
+
+UNIT_TEST(FindDuplicate_NamedNearbyNodeWithSamePrimaryTag)
+{
+  pugi::xml_document osmResponse;
+  TEST(osmResponse.load_string(R"(
+<osm>
+  <node id="1" timestamp="2026-01-01T00:00:00Z" lat="0" lon="0"><tag k="name" v="Test Café"/><tag k="shop" v="bakery"/></node>
+  <node id="2" timestamp="2026-01-01T00:00:00Z" lat="0" lon="0"><tag k="name" v="Other Café"/><tag k="amenity" v="cafe"/></node>
+  <node id="3" timestamp="2026-01-01T00:00:00Z" lat="0" lon="0.00008"><tag k="name" v="Test Café"/><tag k="amenity" v="cafe"/></node>
+  <node id="4" timestamp="2026-01-01T00:00:00Z" lat="0" lon="0.0004"><tag k="name" v="Test Café"/><tag k="amenity" v="cafe"/></node>
+</osm>)"),
+       ());
+
+  editor::XMLFeature proposed(editor::XMLFeature::Type::Node);
+  proposed.SetCenter(ms::LatLon(0, 0));
+  proposed.SetName(" TEST CAFÉ ");
+  proposed.SetTagValue("amenity", "cafe");
+
+  auto const match = matcher::FindDuplicate(osmResponse, proposed, "amenity", 30.0);
+  TEST(match, ());
+  TEST_EQUAL(match->m_osmPath, "/node/3", ());
+  TEST_EQUAL(match->m_name, "Test Café", ());
+  TEST_EQUAL(match->m_distanceMeters, 9, ());
+
+  TEST(!matcher::FindDuplicate(osmResponse, proposed, "amenity", 5.0), ());
+  proposed.SetName("");
+  TEST(!matcher::FindDuplicate(osmResponse, proposed, "amenity", 30.0), ());
+}
+
+UNIT_TEST(FindDuplicate_ContainingClosedWay)
+{
+  pugi::xml_document osmResponse;
+  TEST(osmResponse.load_string(R"(
+<osm>
+  <node id="1" timestamp="2026-01-01T00:00:00Z" lat="-0.0001" lon="-0.0001"/>
+  <node id="2" timestamp="2026-01-01T00:00:00Z" lat="0.0001" lon="-0.0001"/>
+  <node id="3" timestamp="2026-01-01T00:00:00Z" lat="0.0001" lon="0.0001"/>
+  <node id="4" timestamp="2026-01-01T00:00:00Z" lat="-0.0001" lon="0.0001"/>
+  <way id="5">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/>
+    <tag k="name" v="Market"/><tag k="shop" v="supermarket"/>
+  </way>
+</osm>)"),
+       ());
+
+  editor::XMLFeature proposed(editor::XMLFeature::Type::Node);
+  proposed.SetCenter(ms::LatLon(0, 0));
+  proposed.SetName("Market");
+  proposed.SetTagValue("shop", "supermarket");
+
+  auto const match = matcher::FindDuplicate(osmResponse, proposed, "shop", 30.0);
+  TEST(match, ());
+  TEST_EQUAL(match->m_osmPath, "/way/5", ());
+  TEST_EQUAL(match->m_distanceMeters, 0, ());
+}

@@ -9,6 +9,12 @@
     android:title="@string/profile"
     tools:summary="LongLongUsernameHere"
     app:singleLineTitle="false"
+    android:order="0" />
+  <Preference
+    android:key="osm_duplicate_reviews"
+    android:title="@string/editor_review_map_edits"
+    app:isPreferenceVisible="false"
+    app:singleLineTitle="false"
     android:order="1" />
   <androidx.preference.PreferenceCategory
     android:key="@string/pref_settings_general"

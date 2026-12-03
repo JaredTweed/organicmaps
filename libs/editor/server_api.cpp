@@ -171,6 +171,11 @@ UserPreferences ServerApi06::GetUserPreferences() const
   return pref;
 }
 
+OsmOAuth::Response ServerApi06::GetXmlNodeById(uint64_t id) const
+{
+  return m_auth.DirectRequest("/node/" + std::to_string(id));
+}
+
 OsmOAuth::Response ServerApi06::GetXmlFeaturesInRect(double minLat, double minLon, double maxLat, double maxLon) const
 {
   using strings::to_string_dac;

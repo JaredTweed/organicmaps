@@ -726,6 +726,99 @@ void EditorTest::UploadChangesStartResultTest()
   TEST_EQUAL(callbackCount, 0, ());
 }
 
+void EditorTest::DuplicateReviewTest()
+{
+  auto & editor = osm::Editor::Instance();
+  auto const mwmId = ConstructTestMwm([](TestMwmBuilder & builder)
+  {
+    builder.Add(TestCafe({0.0, 0.0}, "Already on the map", "en"));
+    builder.Add(TestCafe({2.0, 2.0}, "Another mapped cafe", "en"));
+  });
+  auto const & mapName = mwmId.GetInfo()->GetCountryName();
+  osm::EditableMapObject draft;
+  CreateCafeAtPoint({1.0, 1.0}, mwmId, draft);
+
+  osm::Editor::UploadInfo result;
+  result.m_uploadAttemptTimestamp = time(nullptr);
+  result.m_uploadStatus = "Needs Duplicate Review";
+  result.m_duplicate = matcher::DuplicateCandidate{"/node/123", "Example Cafe", 8};
+  auto const id = draft.GetID();
+
+  editor.SaveUploadedInformation(id, draft.GetJournal(), result);
+  TEST(!editor.HaveMapEditsToUpload(mwmId), ());
+  TEST(!editor.IsFeatureUploaded(mwmId, id.m_index), ());
+
+  editor.LoadEdits();
+  auto reviews = editor.GetDuplicateReviews();
+  TEST_EQUAL(reviews.size(), 1, ());
+  TEST_EQUAL(reviews[0].m_candidate.m_osmPath, "/node/123", ());
+  TEST_EQUAL(reviews[0].m_candidate.m_name, "Example Cafe", ());
+  TEST_EQUAL(reviews[0].m_candidate.m_distanceMeters, 8, ());
+  TEST(editor.GetEditedFeatureJournal(id)->GetEditingLifecycle() == osm::EditingLifecycle::CREATED, ());
+  TEST(!editor.ResolveDuplicateReview(mapName, id.m_index, "/node/999", true), ());
+
+  osm::EditableMapObject otherDraft;
+  CreateCafeAtPoint({1.0, 1.0}, mwmId, otherDraft);
+  TEST(editor.HaveMapEditsToUpload(mwmId), ());
+  editor.SaveUploadedInformation(otherDraft.GetID(), otherDraft.GetJournal(), result);
+  TEST_EQUAL(editor.GetDuplicateReviews().size(), 2, ());
+  TEST(editor.ResolveDuplicateReview(mapName, otherDraft.GetID().m_index, "/node/123", false), ());
+  TEST_EQUAL(editor.GetDuplicateReviews().size(), 1, ());
+  TEST(!editor.HaveMapEditsToUpload(mwmId), ());
+
+  TEST(editor.ResolveDuplicateReview(mapName, id.m_index, "/node/123", true), ());
+  TEST(editor.HaveMapEditsToUpload(mwmId), ());
+  TEST(editor.GetDuplicateReviews().empty(), ());
+
+  editor.LoadEdits();
+  auto const features = editor.m_features.Get();
+  auto const * edit = editor.GetFeatureTypeInfo(*features, mwmId, id.m_index);
+  TEST(edit && edit->m_upload.m_createSeparate && edit->m_upload.m_duplicate, ());
+  TEST_EQUAL(edit->m_upload.m_duplicate->m_osmPath, "/node/123", ());
+}
+
+void EditorTest::CreatedNodeUploadAcknowledgementTest()
+{
+  auto & editor = osm::Editor::Instance();
+  auto const mwmId = ConstructTestMwm([](TestMwmBuilder & builder)
+  {
+    builder.Add(TestCafe({0.0, 0.0}, "Cafe", "en"));
+    builder.Add(TestCafe({2.0, 2.0}, "Another mapped cafe", "en"));
+  });
+  osm::EditableMapObject draft;
+  CreateCafeAtPoint({1.0, 1.0}, mwmId, draft);
+  auto const id = draft.GetID();
+  auto const sent = draft.GetJournal();
+
+  auto followUp = draft;
+  followUp.SetHouseNumber("42");
+  followUp.LogDiffInJournal(draft);
+  TEST_EQUAL(editor.SaveEditedFeature(followUp), osm::Editor::SaveResult::SavedSuccessfully, ());
+
+  osm::Editor::UploadInfo result;
+  result.m_uploadAttemptTimestamp = time(nullptr);
+  result.m_uploadStatus = "Uploaded";
+  result.m_osmNodeId = 12345;
+  editor.SaveUploadedInformation(id, sent, result);
+  TEST(editor.HaveMapEditsToUpload(mwmId), ());
+
+  editor.LoadEdits();
+  auto features = editor.m_features.Get();
+  auto const * edit = editor.GetFeatureTypeInfo(*features, mwmId, id.m_index);
+  TEST(edit, ());
+  TEST_EQUAL(edit->m_upload.m_osmNodeId, 12345, ());
+  TEST(edit->m_object.GetEditingLifecycle() == osm::EditingLifecycle::MODIFIED, ());
+  TEST_EQUAL(edit->m_object.GetHouseNumber(), "42", ());
+  TEST_EQUAL(edit->m_object.GetJournal().GetJournal().size(), 1, ());
+
+  auto lastEdit = edit->m_object;
+  lastEdit.SetHouseNumber("43");
+  lastEdit.LogDiffInJournal(edit->m_object);
+  TEST_EQUAL(editor.SaveEditedFeature(lastEdit), osm::Editor::SaveResult::SavedSuccessfully, ());
+  features = editor.m_features.Get();
+  TEST_EQUAL(editor.GetFeatureTypeInfo(*features, mwmId, id.m_index)->m_upload.m_osmNodeId, 12345, ());
+}
+
 void EditorTest::GetStatsTest()
 {
   auto & editor = osm::Editor::Instance();
@@ -1386,6 +1479,16 @@ UNIT_CLASS_TEST(EditorTest, HaveMapEditsToUploadTest)
 UNIT_CLASS_TEST(EditorTest, UploadChangesStartResultTest)
 {
   EditorTest::UploadChangesStartResultTest();
+}
+
+UNIT_CLASS_TEST(EditorTest, DuplicateReviewTest)
+{
+  EditorTest::DuplicateReviewTest();
+}
+
+UNIT_CLASS_TEST(EditorTest, CreatedNodeUploadAcknowledgementTest)
+{
+  EditorTest::CreatedNodeUploadAcknowledgementTest();
 }
 
 UNIT_CLASS_TEST(EditorTest, GetStatsTest)

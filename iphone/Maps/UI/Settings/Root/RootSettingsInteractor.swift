@@ -168,6 +168,7 @@ final class RootSettingsInteractor {
         MWMSearchFrameworkHelper.clearSearchHistory()
       }
     case .profile,
+         .reviewMapEdits,
          .units,
          .mobileInternet,
          .powerManagement,
@@ -224,6 +225,10 @@ extension RootSettingsInteractor: SettingsViewControllerInteractor {
   }
 
   private func select(_ setting: RootSettings) {
+    if setting == .reviewMapEdits {
+      presenter?.presentDuplicateReviews()
+      return
+    }
     if setting == .routingOptions {
       presenter?.presentRoutingProfiles()
       return

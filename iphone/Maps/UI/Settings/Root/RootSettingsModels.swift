@@ -9,6 +9,7 @@ enum RootSettingsSection: String, CaseIterable, Hashable {
 
 enum RootSettings: String, Hashable {
   case profile
+  case reviewMapEdits
   case units
   case zoomButtons
   case buildings3D
@@ -54,6 +55,7 @@ extension RootSettings {
   var title: String {
     switch self {
     case .profile: return L("profile")
+    case .reviewMapEdits: return L("editor_review_map_edits")
     case .units: return L("measurement_units")
     case .zoomButtons: return L("pref_zoom_title")
     case .buildings3D: return L("pref_map_3d_buildings_title")
@@ -88,7 +90,8 @@ extension RootSettings {
     case .appearance: return .appearance
     case .voiceInstructions: return .voiceInstructions
     case .mapTiles: return .mapTiles
-    case .routingOptions,
+    case .reviewMapEdits,
+         .routingOptions,
          .zoomButtons,
          .buildings3D,
          .autoDownload,

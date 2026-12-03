@@ -4,6 +4,7 @@
 #include "editor/editor_config.hpp"
 #include "editor/editor_notes.hpp"
 #include "editor/editor_storage.hpp"
+#include "editor/feature_matcher.hpp"
 #include "editor/new_feature_categories.hpp"
 #include "editor/xml_feature.hpp"
 
@@ -161,12 +162,23 @@ public:
   bool HaveMapEditsOrNotesToUpload() const;
   bool HaveMapEditsToUpload(MwmId const & mwmId) const;
 
+  struct DuplicateReview
+  {
+    FeatureID m_featureId;
+    std::string m_category;
+    matcher::DuplicateCandidate m_candidate;
+  };
+
+  std::vector<DuplicateReview> GetDuplicateReviews() const;
+  bool ResolveDuplicateReview(std::string const & mapName, uint32_t featureIndex, std::string_view osmPath,
+                              bool createSeparate);
+
   using ChangesetTags = std::map<std::string, std::string>;
   /// Tries to upload all local changes to the OSM server in separate network tasks.
   /// @param[in] tags should provide additional information about client to use in changeset.
   /// Notes are handled independently and are not reflected in the returned value or @a callback.
   /// @return the map edits upload start status. A non-empty @a callback is called exactly once when
-  /// the returned value is Started, and is not called for the other values.
+  /// the returned value is Started. It runs on the network thread after local upload state is saved.
   UploadStart UploadChanges(std::string const & oauthToken, ChangesetTags tags, FinishUploadCallback callback = {});
   // TODO(mgsergio): Test new types from new config but with old classificator (where these types are absent).
   // Editor should silently ignore all types in config which are unknown to him.
@@ -187,26 +199,25 @@ public:
   static bool IsCreatedFeature(FeatureID const & fid);
 
 private:
-  // TODO(a): Use this structure as part of FeatureTypeInfo.
   struct UploadInfo
   {
     time_t m_uploadAttemptTimestamp = base::INVALID_TIME_STAMP;
     /// Is empty if upload has never occurred or one of k* constants above otherwise.
     std::string m_uploadStatus;
     std::string m_uploadError;
+    uint64_t m_osmNodeId = 0;
+    std::optional<matcher::DuplicateCandidate> m_duplicate;
+    bool m_createSeparate = false;
   };
 
   struct FeatureTypeInfo
   {
     FeatureStatus m_status = FeatureStatus::Untouched;
+    UploadInfo m_upload;
     EditableMapObject m_object;
     /// If not empty contains Feature's addr:street, edited by user.
     std::string m_street;
     time_t m_modificationTimestamp = base::INVALID_TIME_STAMP;
-    time_t m_uploadAttemptTimestamp = base::INVALID_TIME_STAMP;
-    /// Is empty if upload has never occurred or one of k* constants above otherwise.
-    std::string m_uploadStatus;
-    std::string m_uploadError;
   };
 
   using FeaturesContainer = std::map<MwmId, std::map<uint32_t, FeatureTypeInfo>>;
@@ -230,7 +241,7 @@ private:
   /// @returns pointer to m_features[id][index] if exists, nullptr otherwise.
   static FeatureTypeInfo const * GetFeatureTypeInfo(FeaturesContainer const & features, MwmId const & mwmId,
                                                     uint32_t index);
-  void SaveUploadedInformation(FeatureID const & fid, UploadInfo const & fromUploader);
+  void SaveUploadedInformation(FeatureID const & fid, EditJournal const & uploadedJournal, UploadInfo const & info);
 
   void MarkFeatureWithStatus(FeaturesContainer & editableFeatures, FeatureID const & fid, FeatureStatus status);
 
